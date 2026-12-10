@@ -16,3 +16,6 @@ deploy/backups/
 # NOTE: backend/.env, frontend/.env and admin/.env are committed on purpose
 # (force-added) so the group can run the project. This works only because
 # the GitHub repository is PRIVATE. Never make it public with them inside.
+
+# Claude Code app settings (local to each PC)
+.claude/
