@@ -1,0 +1,14 @@
+# Never send secrets, local packages or test data into an image.
+.env
+*.env
+!.env.example
+node_modules
+coverage
+dist
+*.log
+tests
+integration
+Dockerfile
+.dockerignore
+# Local sample data only; never shipped.
+scripts/seed-dev.js

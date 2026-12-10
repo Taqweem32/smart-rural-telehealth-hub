@@ -1,0 +1,250 @@
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap");
+@config "../tailwind.config.js";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    font-family: "Outfit", sans-serif;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-canvas text-slate-700;
+    min-width: 320px;
+    margin: 0;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-primary ring-offset-2;
+  }
+}
+
+@layer components {
+  .hms-surface {
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_30px_rgba(23,59,77,0.06)];
+  }
+
+  .hms-eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.16em] text-primary;
+  }
+
+  .hms-section-title {
+    @apply text-2xl font-semibold tracking-tight text-ink sm:text-3xl;
+  }
+
+  .hms-control {
+    @apply rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15;
+  }
+
+  .hms-button-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .hms-button-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-ink transition hover:border-primary/30 hover:bg-primary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2;
+  }
+}
+
+.active hr {
+  @apply block;
+}
+
+@media (max-width: 767px) {
+  .active {
+    @apply bg-primary-light text-primary-dark;
+  }
+}
+
+* {
+  font-family: "Outfit", sans-serif;
+}
+
+html[dir="rtl"] body,
+html[dir="rtl"] button,
+html[dir="rtl"] input,
+html[dir="rtl"] select,
+html[dir="rtl"] textarea {
+  font-family: "Noto Naskh Arabic", "Outfit", sans-serif;
+}
+
+html[dir="rtl"] .text-left {
+  text-align: right;
+}
+
+html[dir="rtl"] .text-right {
+  text-align: left;
+}
+
+html[dir="rtl"] [class~="left-3"],
+html[dir="rtl"] [class~="left-4"] {
+  left: auto !important;
+  right: 0.75rem !important;
+}
+
+html[dir="rtl"] [class~="right-0"] {
+  right: auto !important;
+  left: 0 !important;
+}
+
+html[dir="rtl"] [class~="right-3"],
+html[dir="rtl"] [class~="right-10"] {
+  right: auto !important;
+  left: 0.75rem !important;
+}
+
+html[dir="rtl"] .border-r {
+  border-right-width: 0;
+  border-left-width: 1px;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  #care-record-print,
+  #care-record-print * {
+    visibility: visible !important;
+  }
+
+  #care-record-print {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    border: 0;
+    box-shadow: none;
+  }
+}
+
+html[dir="rtl"] [class~="ml-2"] {
+  margin-left: 0;
+  margin-right: 0.5rem;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-slate-300;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+
+/* AI assistant replies (Markdown) */
+.assistant-markdown {
+  @apply break-words text-sm leading-6 text-slate-700;
+}
+.assistant-markdown > * + * {
+  @apply mt-3;
+}
+.assistant-markdown h1,
+.assistant-markdown h2,
+.assistant-markdown h3 {
+  @apply font-semibold text-ink;
+}
+.assistant-markdown h1 { @apply text-lg; }
+.assistant-markdown h2 { @apply text-base; }
+.assistant-markdown ul { @apply list-disc space-y-1 ps-5; }
+.assistant-markdown ol { @apply list-decimal space-y-1 ps-5; }
+.assistant-markdown a { @apply font-medium text-primary underline; }
+.assistant-markdown strong { @apply font-semibold text-ink; }
+.assistant-markdown blockquote { @apply border-s-4 border-slate-200 ps-3 text-slate-500; }
+.assistant-markdown code { @apply rounded bg-slate-100 px-1 py-0.5 text-[0.85em] text-ink; }
+.assistant-markdown pre {
+  @apply overflow-x-auto rounded-xl bg-slate-900 p-3 text-xs leading-5 text-slate-100;
+  direction: ltr;
+}
+.assistant-markdown pre code { @apply bg-transparent p-0 text-inherit; }
+.assistant-markdown .assistant-table { @apply overflow-x-auto rounded-xl border border-slate-200; }
+.assistant-markdown table { @apply w-full border-collapse text-start text-sm; }
+.assistant-markdown th { @apply bg-slate-50 px-3 py-2 text-start font-semibold text-ink; }
+.assistant-markdown td { @apply border-t border-slate-100 px-3 py-2 align-top; }
+
+/* AI assistant dark theme (Phase A4). Only parts marked
+   data-assistant-theme="dark" change; the rest of the website stays light.
+   It maps the light utility colours used by the assistant to dark ones. */
+[data-assistant-theme="dark"] {
+  color-scheme: dark;
+  --assistant-bg: #0f1c23;
+  --assistant-raised: #172a33;
+  --assistant-hover: #203842;
+  --assistant-border: #2a4652;
+  --assistant-text: #e3eef1;
+  --assistant-muted: #9db3bc;
+  --assistant-faint: #86a0ab;
+  color: var(--assistant-text);
+}
+[data-assistant-theme="dark"] .bg-white,
+[data-assistant-theme="dark"].bg-white,
+[data-assistant-theme="dark"] .hms-surface { background-color: var(--assistant-bg) !important; }
+[data-assistant-theme="dark"] .bg-slate-50,
+[data-assistant-theme="dark"] .bg-slate-100,
+[data-assistant-theme="dark"] .assistant-markdown th,
+[data-assistant-theme="dark"] .assistant-markdown code { background-color: var(--assistant-raised) !important; }
+[data-assistant-theme="dark"] [class*="hover:bg-slate-100"]:hover,
+[data-assistant-theme="dark"] [class*="hover:bg-slate-50"]:hover { background-color: var(--assistant-hover) !important; }
+[data-assistant-theme="dark"] .bg-primary-light,
+[data-assistant-theme="dark"] [class*="bg-primary-light/"] { background-color: #12393f !important; }
+[data-assistant-theme="dark"] .bg-slate-300 { background-color: var(--assistant-faint) !important; }
+[data-assistant-theme="dark"] .text-ink,
+[data-assistant-theme="dark"] .text-slate-700,
+[data-assistant-theme="dark"] .assistant-markdown,
+[data-assistant-theme="dark"] .assistant-markdown h1,
+[data-assistant-theme="dark"] .assistant-markdown h2,
+[data-assistant-theme="dark"] .assistant-markdown h3,
+[data-assistant-theme="dark"] .assistant-markdown strong,
+[data-assistant-theme="dark"] [class*="hover:text-ink"]:hover { color: var(--assistant-text) !important; }
+[data-assistant-theme="dark"] .text-slate-500,
+[data-assistant-theme="dark"] .text-slate-600,
+[data-assistant-theme="dark"] .assistant-markdown blockquote { color: var(--assistant-muted) !important; }
+[data-assistant-theme="dark"] .text-slate-400,
+[data-assistant-theme="dark"] .text-slate-300,
+[data-assistant-theme="dark"] ::placeholder { color: var(--assistant-faint) !important; }
+[data-assistant-theme="dark"] .text-primary-dark,
+[data-assistant-theme="dark"] .text-primary,
+[data-assistant-theme="dark"] .assistant-markdown a { color: #5fd0d8 !important; }
+[data-assistant-theme="dark"] .bg-primary,
+[data-assistant-theme="dark"] .hms-button-primary { color: #ffffff !important; }
+[data-assistant-theme="dark"] .bg-primary .text-primary-dark,
+[data-assistant-theme="dark"] .bg-primary.text-white { color: #ffffff !important; }
+[data-assistant-theme="dark"] .border-slate-100,
+[data-assistant-theme="dark"] .border-slate-200,
+[data-assistant-theme="dark"] [class*="border-slate-200/"],
+[data-assistant-theme="dark"] .border-slate-300,
+[data-assistant-theme="dark"] .assistant-markdown blockquote,
+[data-assistant-theme="dark"] .assistant-markdown .assistant-table,
+[data-assistant-theme="dark"] .assistant-markdown td { border-color: var(--assistant-border) !important; }
+[data-assistant-theme="dark"] .hms-control { background-color: var(--assistant-raised) !important; color: var(--assistant-text) !important; border-color: var(--assistant-border) !important; }
+[data-assistant-theme="dark"] .bg-rose-50 { background-color: #3a1a20 !important; }
+[data-assistant-theme="dark"] .border-rose-200,
+[data-assistant-theme="dark"] .border-rose-300 { border-color: #7a3440 !important; }
+[data-assistant-theme="dark"] .text-rose-700,
+[data-assistant-theme="dark"] .text-rose-900 { color: #ffd0d6 !important; }
+[data-assistant-theme="dark"] .bg-amber-50 { background-color: #3a2e12 !important; }
+[data-assistant-theme="dark"] .border-amber-200 { border-color: #7a6326 !important; }
+[data-assistant-theme="dark"] .text-amber-800 { color: #fde7a8 !important; }
+[data-assistant-theme="dark"] .bg-black\/30 { background-color: rgb(0 0 0 / 0.55) !important; }

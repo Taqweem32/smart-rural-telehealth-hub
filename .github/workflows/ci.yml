@@ -1,0 +1,106 @@
+# Phase 8B: continuous integration. Runs on every push and pull request.
+# Uses no secrets: integration tests run against a throw-away MongoDB
+# service container with test-only settings (backend/integration/harness.js).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Unit tests with coverage
+        run: npm run test:coverage
+      - name: Integration tests (real HTTP API + MongoDB)
+        run: npm run test:integration
+        env:
+          TEST_MONGODB_URI: mongodb://localhost:27017/hms_test
+      - name: Dependency audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
+
+  web:
+    name: ${{ matrix.app }} lint and build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [frontend, admin]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - name: Dependency audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
+
+  # Phase 9: the Docker images must build and the compose file must be valid.
+  # Nothing is pushed or deployed from here.
+  images:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the compose file with example settings
+        working-directory: deploy
+        run: |
+          cp .env.example .env
+          sed -i 's/^MONGO_ROOT_PASSWORD=$/MONGO_ROOT_PASSWORD=ci-only/; s/^MONGO_APP_PASSWORD=$/MONGO_APP_PASSWORD=ci-only/' .env
+          cp backend.env.example backend.env
+          docker compose config --quiet
+      - name: Build the API image
+        run: docker build --build-arg APP_VERSION=ci -t srths/backend:ci backend
+      - name: Build the patient app image
+        run: docker build -f deploy/web.Dockerfile --build-arg APP=frontend --build-arg VITE_BACKEND_URL=https://api.example.invalid -t srths/frontend:ci .
+      - name: Build the staff portal image
+        run: docker build -f deploy/web.Dockerfile --build-arg APP=admin --build-arg VITE_BACKEND_URL=https://api.example.invalid -t srths/admin:ci .
+      - name: API image starts, refuses unsafe settings and answers /health
+        run: |
+          # Without JWT_SECRET/MONGODB_URI the production start-up check must stop it.
+          if docker run --rm srths/backend:ci; then echo "started without settings" && exit 1; fi
+          docker run -d --name api -p 4000:4000 -e JWT_SECRET=ci-only-secret-0123456789abcdef0123 \
+            -e MONGODB_URI=mongodb://127.0.0.1:1/none -e CLIENT_ORIGINS=https://app.example.invalid srths/backend:ci
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4000/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4000/health | grep '"version":"ci"'
+          docker stop api

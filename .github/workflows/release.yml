@@ -1,0 +1,54 @@
+# Phase 9: builds release images when a version tag (v1.2.3) is pushed and
+# publishes them to the GitHub Container Registry as
+#   ghcr.io/<owner>/srths/{backend,frontend,admin}:<tag>
+# Each tag stays available, so a rollback is "IMAGE_TAG=<previous tag>".
+# This only publishes images; it never deploys to a server.
+#
+# Repository variables (Settings > Secrets and variables > Actions >
+# Variables) give the public addresses built into the web apps:
+#   API_DOMAIN, APP_DOMAIN, ADMIN_DOMAIN   (e.g. api.example.pk)
+name: Release images
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        image: [backend, frontend, admin]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the domain variables
+        if: matrix.image != 'backend'
+        run: |
+          test -n "${{ vars.API_DOMAIN }}" && test -n "${{ vars.APP_DOMAIN }}" && test -n "${{ vars.ADMIN_DOMAIN }}" \
+            || (echo "Set the API_DOMAIN, APP_DOMAIN and ADMIN_DOMAIN repository variables" && exit 1)
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        env:
+          TAG: ${{ github.ref_name }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/srths/${{ matrix.image }}
+        run: |
+          IMAGE=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')
+          if [ "${{ matrix.image }}" = "backend" ]; then
+            docker build --build-arg APP_VERSION="$TAG" -t "$IMAGE:$TAG" backend
+          else
+            docker build -f deploy/web.Dockerfile --build-arg APP=${{ matrix.image }} \
+              --build-arg VITE_BACKEND_URL="https://${{ vars.API_DOMAIN }}" \
+              --build-arg VITE_STAFF_PORTAL_URL="https://${{ vars.ADMIN_DOMAIN }}/" \
+              --build-arg VITE_PATIENT_APP_URL="https://${{ vars.APP_DOMAIN }}" \
+              -t "$IMAGE:$TAG" .
+          fi
+          docker push "$IMAGE:$TAG"

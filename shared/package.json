@@ -1,0 +1,7 @@
+{
+  "name": "@carepoint/shared",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Code shared by the patient app (frontend) and the staff portal (admin). Imported through the @shared Vite alias; it has no dependencies of its own.",
+  "type": "module"
+}

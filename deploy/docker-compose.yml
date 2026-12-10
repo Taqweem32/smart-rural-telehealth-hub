@@ -1,0 +1,207 @@
+# Phase 9: the whole platform on one server (a VPS) with Docker Compose.
+# Run from this folder after filling deploy/.env and deploy/backend.env
+# (copy the .example files). See docs/deployment.md.
+#
+#   docker compose build                      # build images tagged IMAGE_TAG
+#   docker compose up -d                      # start (or update) everything
+#   docker compose run --rm migrate           # apply database migrations
+#   docker compose --profile turn up -d       # also run the TURN relay
+#   docker compose run --rm backup            # MongoDB backup to ./backups
+#
+# Rollback: set IMAGE_TAG back to the previous release and run
+# "docker compose up -d" (images are kept per tag).
+
+name: srths
+
+x-logging: &logging
+  # Keep container logs from filling the disk.
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-mongo-env: &mongo-env
+  MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?set MONGO_ROOT_USER in deploy/.env}
+  MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in deploy/.env}
+
+services:
+  # Creates the replica-set key once (shared secret between MongoDB members).
+  mongo-key:
+    image: mongo:7.0
+    user: root
+    entrypoint: ["sh", "/scripts/replica-set.sh", "keyfile"]
+    volumes:
+      - mongo-key:/keys
+      - ./mongo/replica-set.sh:/scripts/replica-set.sh:ro
+    logging: *logging
+
+  mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--keyFile", "/keys/replica.key", "--bind_ip_all"]
+    environment:
+      <<: *mongo-env
+      MONGO_APP_DB: ${MONGO_APP_DB:-hms}
+      MONGO_APP_USER: ${MONGO_APP_USER:-hms_app}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?set MONGO_APP_PASSWORD in deploy/.env}
+    volumes:
+      - mongo-data:/data/db
+      - mongo-key:/keys:ro
+      - ./mongo/create-app-user.js:/docker-entrypoint-initdb.d/create-app-user.js:ro
+    # Not published on the host: only the services below can reach it.
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    depends_on:
+      mongo-key:
+        condition: service_completed_successfully
+    logging: *logging
+
+  # Turns MongoDB into replica set rs0 the first time; does nothing later.
+  mongo-setup:
+    image: mongo:7.0
+    entrypoint: ["sh", "/scripts/replica-set.sh", "initiate"]
+    environment: *mongo-env
+    volumes:
+      - ./mongo/replica-set.sh:/scripts/replica-set.sh:ro
+    depends_on:
+      mongo:
+        condition: service_healthy
+    logging: *logging
+
+  backend:
+    image: ${IMAGE_PREFIX:-srths}/backend:${IMAGE_TAG:?set IMAGE_TAG in deploy/.env}
+    build:
+      context: ../backend
+      args:
+        APP_VERSION: ${IMAGE_TAG}
+    restart: unless-stopped
+    env_file: backend.env
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      # Caddy is the one proxy in front, so the client IP is one hop back.
+      TRUST_PROXY_HOPS: "1"
+      MONGODB_URI: mongodb://${MONGO_APP_USER:-hms_app}:${MONGO_APP_PASSWORD}@mongo:27017/${MONGO_APP_DB:-hms}?replicaSet=rs0&authSource=${MONGO_APP_DB:-hms}
+      CLIENT_ORIGINS: https://${APP_DOMAIN:?set APP_DOMAIN in deploy/.env},https://${ADMIN_DOMAIN:?set ADMIN_DOMAIN in deploy/.env}
+      # Shared with coturn; set it in deploy/.env only (empty = no own relay).
+      TURN_SHARED_SECRET: ${TURN_SHARED_SECRET:-}
+    depends_on:
+      mongo-setup:
+        condition: service_completed_successfully
+    stop_grace_period: 20s
+    logging: *logging
+
+  # One-off: docker compose run --rm migrate  (status: ... migrate npm run migrate:status)
+  migrate:
+    image: ${IMAGE_PREFIX:-srths}/backend:${IMAGE_TAG}
+    profiles: ["tools"]
+    env_file: backend.env
+    environment:
+      NODE_ENV: production
+      MONGODB_URI: mongodb://${MONGO_APP_USER:-hms_app}:${MONGO_APP_PASSWORD}@mongo:27017/${MONGO_APP_DB:-hms}?replicaSet=rs0&authSource=${MONGO_APP_DB:-hms}
+    command: ["npm", "run", "migrate:up"]
+    depends_on:
+      mongo-setup:
+        condition: service_completed_successfully
+    logging: *logging
+
+  frontend:
+    image: ${IMAGE_PREFIX:-srths}/frontend:${IMAGE_TAG}
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+      args:
+        APP: frontend
+        VITE_BACKEND_URL: https://${API_DOMAIN:?set API_DOMAIN in deploy/.env}
+        VITE_STAFF_PORTAL_URL: https://${ADMIN_DOMAIN}/
+    restart: unless-stopped
+    logging: *logging
+
+  admin:
+    image: ${IMAGE_PREFIX:-srths}/admin:${IMAGE_TAG}
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+      args:
+        APP: admin
+        VITE_BACKEND_URL: https://${API_DOMAIN}
+        VITE_PATIENT_APP_URL: https://${APP_DOMAIN}
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - frontend
+      - admin
+      - backend
+    logging: *logging
+
+  # TURN relay for calls behind strict networks (optional profile "turn").
+  # Uses the same TURN_SHARED_SECRET as the API, which hands out short-lived
+  # credentials (utils/iceServers.js). Needs the host network for its UDP
+  # relay ports; open 3478/udp+tcp and 49160-49200/udp in the firewall.
+  coturn:
+    image: coturn/coturn:4.6
+    profiles: ["turn"]
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SHARED_SECRET:-}
+      - --realm=${API_DOMAIN}
+      - --external-ip=${TURN_EXTERNAL_IP:-}
+      - --no-cli
+      - --no-multicast-peers
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+    logging: *logging
+
+  # One-off: docker compose run --rm backup   -> ./backups/hms-<time>.archive.gz
+  backup:
+    image: mongo:7.0
+    profiles: ["tools"]
+    environment: *mongo-env
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        mongodump --host mongo -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD"
+        --authenticationDatabase admin --gzip
+        --archive=/backups/hms-$$(date -u +%Y%m%dT%H%M%SZ).archive.gz
+        && ls -l /backups
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      mongo:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  mongo-data:
+  mongo-key:
+  caddy-data:
+  caddy-config:

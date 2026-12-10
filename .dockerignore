@@ -1,0 +1,15 @@
+# Used by deploy/web.Dockerfile (built from the repository root). Never send
+# secrets, snapshots or local packages to the Docker build.
+_snapshots
+.git
+.github
+.claude
+**/.env
+**/*.env
+**/node_modules
+**/dist
+**/*.log
+backend
+docs
+deploy/*.env
+deploy/backups

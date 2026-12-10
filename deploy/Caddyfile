@@ -1,0 +1,37 @@
+# Phase 9: HTTPS in front of the three services. Caddy gets and renews
+# Let's Encrypt certificates for real domains automatically (ports 80 and 443
+# must reach this server). For a trial on one computer, set the domains to
+# names ending in .localhost and Caddy uses its own local certificates.
+
+(common) {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		# Camera and microphone are needed for consultations and voice notes.
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+		-Server
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+{$APP_DOMAIN} {
+	import common
+	reverse_proxy frontend:8080
+}
+
+{$ADMIN_DOMAIN} {
+	import common
+	reverse_proxy admin:8080
+}
+
+{$API_DOMAIN} {
+	import common
+	# Socket.IO (meetings) upgrades to WebSocket; Caddy passes it through.
+	reverse_proxy backend:4000
+}
