@@ -1,0 +1,14 @@
+{
+  "name": "smart-rural-telehealth-hub",
+  "private": true,
+  "description": "Helper scripts so the whole project can be installed and started from this folder.",
+  "scripts": {
+    "setup": "npm install && npm install --prefix backend && npm install --prefix frontend && npm install --prefix admin",
+    "db:setup": "npm run migrate:up --prefix backend && npm run seed:dev --prefix backend",
+    "dev": "concurrently -n api,patient,staff -c blue,green,magenta \"npm run server --prefix backend\" \"npm run dev --prefix frontend\" \"npm run dev --prefix admin\"",
+    "test": "npm test --prefix backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

@@ -13,5 +13,5 @@ export default defineConfig({
     // ../shared has no node_modules; resolve its imports from this app.
     dedupe: ["react", "react-dom", "axios", "socket.io-client"],
   },
-  server: { port: 5174, fs: { allow: [".", sharedDir] } },
+  server: { port: 5174, strictPort: true, fs: { allow: [".", sharedDir] } },
 });

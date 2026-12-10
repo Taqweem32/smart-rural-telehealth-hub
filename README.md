@@ -2,6 +2,38 @@
 
 > Final year project. Patients book doctors online or at a nurse-assisted **care hub**, consult over browser video, and receive clinical records, lab referrals and pharmacy orders. Educational project: not a certified clinical system.
 
+## Overview
+The Smart Rural Telehealth Hub System is a digital healthcare platform designed to improve healthcare access in rural areas. The system connects rural patients with doctors through telemedicine and digital health services.
+
+## Problem
+Many rural communities lack access to qualified healthcare professionals and medical facilities.
+
+## Solution
+The system provides:
+- Remote doctor consultation (browser video calls, meeting chat, voice messages)
+- Patient health record management (visit records, record history and sharing with consent)
+- Nurse-assisted rural care hubs (walk-in bookings, vitals, documents, patient room)
+- Laboratory and pharmacy portals (lab orders and reports, medicine orders)
+- Smart Doctor Matching, health forum and an AI health assistant (general guidance, never a diagnosis)
+- English and Urdu interface
+
+## Technologies
+- **Backend:** Node.js, Express, MongoDB (Mongoose), Socket.IO
+- **Web apps:** React, Vite, Tailwind CSS (patient website + staff portal)
+- **Video calls:** WebRTC (peer-to-peer, not recorded)
+- **File storage:** Cloudinary (private, short-lived signed links)
+- **AI assistant:** Groq / Gemini (optional, keys in `backend/.env`)
+
+## Team
+- Taqweem ul Haq
+- Zainab Tabbasum
+- Um e Sumiya
+- Rizwan
+
+## University
+- BBSUL
+- Department Of IT
+
 ## Quick start for group members
 
 ### 1. Install the tools
@@ -12,34 +44,43 @@
 
 ### 2. Get the code and install packages
 
+Run these in PowerShell, Command Prompt or any terminal, from the folder where you keep projects:
+
 ```bash
 git clone https://github.com/Taqweem32/smart-rural-telehealth-hub.git
 cd smart-rural-telehealth-hub
-
-cd backend  && npm install && cd ..
-cd frontend && npm install && cd ..
-cd admin    && npm install && cd ..
+npm run setup
 ```
 
-The `.env` files for `backend/`, `frontend/` and `admin/` are already in this **private** repository, so no setup is needed. They point at a local MongoDB (`mongodb://127.0.0.1:27017/hms`) and use `PAYMENT_MODE=demo` (no real money moves). **Never make this repository public while the `.env` files are in it:** they contain API keys.
+`npm run setup` installs the packages for the backend, the patient website and the staff portal in one go (takes a few minutes the first time). You need access to this private repository: ask Taqweem to add your GitHub account as a collaborator first.
+
+The `.env` files for `backend/`, `frontend/` and `admin/` are already in this **private** repository, so you don't need to create them. They point at a local MongoDB (`mongodb://127.0.0.1:27017/hms`) and use `PAYMENT_MODE=demo` (no real money moves). **Never make this repository public while the `.env` files are in it:** they contain API keys.
 
 ### 3. Create the database tables and sample data (first time only)
 
+Make sure MongoDB is running, then:
+
 ```bash
-cd backend
-npm run migrate:up   # creates indexes
-npm run seed:dev     # sample doctors, test patient, hub, lab and pharmacy staff
+npm run db:setup
 ```
 
-`seed:dev` only runs against a local database and can be run again safely.
+This creates the indexes and the sample doctors, test patient, hub, lab and pharmacy staff listed below. It only runs against a local database and is safe to run again.
 
-### 4. Run the three apps (three terminals)
+### 4. Run the project
 
-| Terminal | Command | Opens at |
-|---|---|---|
-| Backend API | `cd backend && npm run server` | http://localhost:4000 |
-| Patient website | `cd frontend && npm run dev` | http://localhost:5173 |
-| Staff portal (admin, doctor, hub, lab, pharmacy) | `cd admin && npm run dev` | http://localhost:5174 |
+```bash
+npm run dev
+```
+
+This starts all three apps in one terminal (stop them with `Ctrl + C`):
+
+| App | Opens at |
+|---|---|
+| Backend API | http://localhost:4000 |
+| Patient website | http://localhost:5173 |
+| Staff portal (admin, doctor, hub, lab, pharmacy) | http://localhost:5174 |
+
+(You can still run one app at a time: `npm run server` in `backend/`, `npm run dev` in `frontend/` or `admin/`.)
 
 ### 5. Login details (local development only)
 
@@ -91,6 +132,8 @@ More detail: [`CLAUDE.md`](CLAUDE.md) (project rules), [`docs/architecture.md`](
 
 - **`MongooseServerSelectionError` / backend can't connect:** MongoDB is not running. Start the *MongoDB* Windows service (or run `mongod`).
 - **`seed:dev` refuses to run:** it only runs when `MONGODB_URI` points at this computer.
+- **`Port 5173 (or 5174) is already in use`:** another copy of the app is still running. Close that terminal (or stop it with `Ctrl + C`) and run `npm run dev` again. The ports are fixed on purpose: the backend only accepts sign-ins from these two addresses.
+- **`git clone` says "Repository not found":** your GitHub account hasn't been added to this private repository yet, or Git is signed in with a different account.
 - **Camera/microphone not allowed in a video visit:** use `localhost` (not your IP address) or HTTPS.
 - **AI assistant or file uploads don't work:** they need the Gemini/Groq and Cloudinary keys in `backend/.env`; if a key has expired, ask the project owner for a new one.
 
